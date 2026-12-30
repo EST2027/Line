@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>聯繫 EasyStore 開店顧問</title>
+<meta property="og:title" content="聯繫 EasyStore 開店顧問">
+<meta property="og:description" content="點擊開啟顧問的 LINE 聊天室">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px; background: #f4f5f7; color: #1c1e21;
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+  main { width: 100%; max-width: 420px; padding: 32px 28px; background: #fff; border-radius: 16px;
+    box-shadow: 0 2px 16px rgba(0,0,0,.07); text-align: center; }
+  .brand { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #5b616b; }
+  h1 { margin: 0 0 6px; font-size: 22px; line-height: 1.4; }
+  p { margin: 0; }
+  .sub { color: #5b616b; }
+  #qr { width: 220px; height: 220px; margin: 22px auto; }
+  #qr svg { display: block; width: 100%; height: 100%; }
+  ol { margin: 0; padding: 18px 0 0 22px; border-top: 1px solid #e6e8eb; text-align: left; }
+  li { margin: 6px 0; }
+  .btn { display: block; margin: 24px 0; padding: 14px; border-radius: 10px; background: #067a3e; color: #fff;
+    font-size: 18px; font-weight: 600; text-decoration: none; }
+  .btn:focus-visible { outline: 3px solid #1c1e21; outline-offset: 2px; }
+  .preview { margin: 0 0 18px; padding: 10px; border-radius: 8px; background: #fff4d6; color: #5c4300; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="preview" id="preview" hidden>這是電腦上的預覽，QR code 要等網頁上線後才能掃描。</p>
+  <p class="brand">EasyStore</p>
+
+  <section id="desktop" hidden>
+    <h1>請用手機掃描 QR code</h1>
+    <p class="sub">電腦版 LINE 無法直接開啟顧問 <span class="name"></span> 的聊天室</p>
+    <div id="qr"></div>
+    <ol>
+      <li>用手機的 LINE 掃描上方 QR code</li>
+      <li>加入顧問 <span class="name"></span> 為好友</li>
+      <li>按下「傳送」，送出已填好的訊息</li>
+      <li>再貼上您的需求單</li>
+    </ol>
+  </section>
+
+  <section id="mobile" hidden>
+    <h1>正在開啟顧問 <span class="name"></span> 的 LINE</h1>
+    <p class="sub">如果沒有自動開啟，請點下方按鈕</p>
+    <a class="btn" id="open" href="#">開啟 LINE 聊天</a>
+    <ol>
+      <li>加入顧問 <span class="name"></span> 為好友</li>
+      <li>按下「傳送」，送出已填好的訊息</li>
+      <li>再貼上您的需求單</li>
+    </ol>
+  </section>
+
+  <section id="error" hidden>
+    <h1>這個連結不完整</h1>
+    <p class="sub">請回到 EasyStore 的 LINE 對話，請小編重新傳送顧問連結。</p>
+  </section>
+  <noscript>請開啟瀏覽器的 JavaScript，或回到 LINE 對話聯繫小編。</noscript>
+</main>
+
+<script id="core">
+/* ============ 可以修改的設定（從這裡開始） ============ */
+
+// 業務名單。新增業務：複製一行，改英文代號、名字和 LINE ID。
+var SALES = {
+  joshua: { name: 'Joshua', lineId: '@331rzwgu' }
+};
+
+// 預填文字。{name} 會自動換成業務名字，換行會原樣保留。
+var TOPICS = {
+  // 蝦皮搬家
+  shopee: `（請先按👉傳送）我想諮詢蝦皮搬家，以下是我的需求單，請業務顧問 {name} 與我聯繫，謝謝。`,
+
+  // 開店方案
+  plan: `（請先按👉傳送）
+您好，我想了解 EasyStore 開店方案，以下是我的需求整理
+
+請業務顧問 {name} 與我聯繫，謝謝。`
+};
+
+/* ============ 可以修改的設定（到這裡結束） ============ */
+
+function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+function lineUrl(s, t) {
+  if (!has(SALES, s) || !has(TOPICS, t)) return null;
+  var text = TOPICS[t].split('{name}').join(SALES[s].name);
+  return 'https://line.me/R/oaMessage/' + encodeURIComponent(SALES[s].lineId) + '/?' + encodeURIComponent(text);
+}
+
+// iPad 的瀏覽器會自稱 Mac，所以另外用觸控點數判斷。
+function isMobile(ua, touchPoints) {
+  return /iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+}
+
+// QR code 產生器（byte 模式、容錯等級 M、版本 1–10），回傳 true/false 的二維陣列。
+function qrMatrix(str) {
+  var ECC = [0,10,16,26,18,24,16,18,22,22,26], BLK = [0,1,1,1,2,2,4,4,4,5,5];
+  var bytes = unescape(encodeURIComponent(str)).split('').map(function (c) { return c.charCodeAt(0); });
+  var v, raw, cap, i, j, x, y;
+  for (v = 1; ; v++) {
+    if (v > 10) throw new Error('QR data too long');
+    raw = (16 * v + 128) * v + 64;
+    if (v > 1) { var na = Math.floor(v / 7) + 2; raw -= (25 * na - 10) * na - 55; if (v > 6) raw -= 36; }
+    raw = Math.floor(raw / 8);
+    cap = raw - ECC[v] * BLK[v];
+    if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= cap * 8) break;
+  }
+  var bits = [];
+  function put(val, n) { while (n--) bits.push(val >>> n & 1); }
+  put(4, 4); put(bytes.length, v < 10 ? 8 : 16);
+  bytes.forEach(function (b) { put(b, 8); });
+  put(0, Math.min(4, cap * 8 - bits.length));
+  while (bits.length % 8) bits.push(0);
+  for (i = 0; bits.length < cap * 8; i++) put(i % 2 ? 0x11 : 0xEC, 8);
+  var data = [];
+  for (i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+
+  // Reed-Solomon 容錯碼
+  function mul(a, b) { var z = 0; for (var k = 7; k >= 0; k--) { z = z << 1 ^ (z >>> 7) * 0x11D; z ^= (b >>> k & 1) * a; } return z; }
+  var deg = ECC[v], div = [], root = 1;
+  for (i = 0; i < deg; i++) div.push(i === deg - 1 ? 1 : 0);
+  for (i = 0; i < deg; i++) {
+    for (j = 0; j < deg; j++) { div[j] = mul(div[j], root); if (j + 1 < deg) div[j] ^= div[j + 1]; }
+    root = mul(root, 2);
+  }
+  var nb = BLK[v], shortN = nb - raw % nb, shortLen = Math.floor(raw / nb), blocks = [], k = 0;
+  for (i = 0; i < nb; i++) {
+    var len = shortLen - deg + (i < shortN ? 0 : 1), d = data.slice(k, k + len), r = [];
+    k += len;
+    for (j = 0; j < deg; j++) r.push(0);
+    d.forEach(function (b) {
+      var f = b ^ r.shift(); r.push(0);
+      for (var q = 0; q < deg; q++) r[q] ^= mul(div[q], f);
+    });
+    if (i < shortN) d.push(0);
+    blocks.push(d.concat(r));
+  }
+  var out = [];
+  for (i = 0; i < blocks[0].length; i++)
+    for (j = 0; j < nb; j++) if (i !== shortLen - deg || j >= shortN) out.push(blocks[j][i]);
+
+  // 固定圖案
+  var n = v * 4 + 17, m = [], fn = [];
+  for (y = 0; y < n; y++) { m.push([]); fn.push([]); for (x = 0; x < n; x++) { m[y].push(false); fn[y].push(false); } }
+  function set(px, py, on) { if (px >= 0 && py >= 0 && px < n && py < n) { m[py][px] = !!on; fn[py][px] = true; } }
+  for (i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  [[3, 3], [n - 4, 3], [3, n - 4]].forEach(function (c) {
+    for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+      var dist = Math.max(Math.abs(dx), Math.abs(dy)); set(c[0] + dx, c[1] + dy, dist !== 2 && dist !== 4);
+    }
+  });
+  if (v > 1) {
+    var cnt = Math.floor(v / 7) + 2, step = Math.ceil((v * 4 + 4) / (cnt * 2 - 2)) * 2, pos = [6];
+    for (i = 0; i < cnt - 1; i++) pos.splice(1, 0, n - 7 - i * step);
+    pos.forEach(function (a, ai) { pos.forEach(function (b, bi) {
+      if ((ai === 0 && bi === 0) || (ai === 0 && bi === cnt - 1) || (ai === cnt - 1 && bi === 0)) return;
+      for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++)
+        set(a + dx, b + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }); });
+  }
+  if (v > 6) {
+    var vr = v;
+    for (i = 0; i < 12; i++) vr = vr << 1 ^ (vr >>> 11) * 0x1F25;
+    var vb = v << 12 | vr;
+    for (i = 0; i < 18; i++) { var p = n - 11 + i % 3, q2 = Math.floor(i / 3); set(p, q2, vb >>> i & 1); set(q2, p, vb >>> i & 1); }
+  }
+  function format(mask) {
+    var rem = mask, c;
+    for (c = 0; c < 10; c++) rem = rem << 1 ^ (rem >>> 9) * 0x537;
+    var f = (mask << 10 | rem) ^ 0x5412;
+    function b(idx) { return f >>> idx & 1; }
+    for (c = 0; c < 6; c++) set(8, c, b(c));
+    set(8, 7, b(6)); set(8, 8, b(7)); set(7, 8, b(8));
+    for (c = 9; c < 15; c++) set(14 - c, 8, b(c));
+    for (c = 0; c < 8; c++) set(n - 1 - c, 8, b(c));
+    for (c = 8; c < 15; c++) set(8, n - 15 + c, b(c));
+    set(8, n - 8, true);
+  }
+  format(0);
+  var bit = 0;
+  for (var right = n - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (var vert = 0; vert < n; vert++) for (j = 0; j < 2; j++) {
+      x = right - j; y = (right + 1 & 2) === 0 ? n - 1 - vert : vert;
+      if (!fn[y][x] && bit < out.length * 8) { m[y][x] = !!(out[bit >>> 3] >>> (7 - (bit & 7)) & 1); bit++; }
+    }
+  }
+  // 套用遮罩 0
+  for (y = 0; y < n; y++) for (x = 0; x < n; x++) if (!fn[y][x] && (x + y) % 2 === 0) m[y][x] = !m[y][x];
+  return m;
+}
+</script>
+
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var s = (q.get('s') || '').toLowerCase(), t = (q.get('t') || '').toLowerCase();
+  var target = lineUrl(s, t);
+  function show(id) { document.getElementById(id).hidden = false; }
+
+  if (!target) { show('error'); return; }
+  document.querySelectorAll('.name').forEach(function (el) { el.textContent = SALES[s].name; });
+
+  if (isMobile(navigator.userAgent, navigator.maxTouchPoints || 0)) {
+    document.getElementById('open').href = target;
+    show('mobile');
+    location.href = target;
+    return;
+  }
+
+  if (location.protocol === 'file:' || location.hostname === 'localhost') show('preview');
+  var page = location.href.split(/[?#]/)[0] + '?s=' + s + '&t=' + t;
+  var m = qrMatrix(page), size = m.length + 8, path = '';
+  m.forEach(function (row, y) { row.forEach(function (on, x) { if (on) path += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z'; }); });
+  document.getElementById('qr').innerHTML =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="QR code" shape-rendering="crispEdges">' +
+    '<path fill="#fff" d="M0 0h' + size + 'v' + size + 'H0z"/><path d="' + path + '"/></svg>';
+  show('desktop');
+})();
+</script>
+</body>
+</html>
